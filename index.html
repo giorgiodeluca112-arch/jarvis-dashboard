@@ -16,9 +16,208 @@
 <div class="panel"><h2>05 / CENTRO COMANDI</h2><p id="greeting">Tutti i sistemi principali sono operativi, signore.</p><button onclick="window.location.reload()">RIAVVIA INTERFACCIA</button></div>
 <div class="panel"><h2>06 / METEO E INFORMAZIONI</h2><p>Consulta rapidamente le informazioni aggiornate.</p><div class="quicklinks"><a class="a" href="https://www.google.com/search?q=meteo" target="_blank"><b>☼</b>METEO</a><a class="a" href="https://news.google.com" target="_blank"><b>◎</b>NOTIZIE</a></div></div>
 </section><div class="footer">J.A.R.V.I.S. 3.0 · STARK INDUSTRIES · ALL SYSTEMS NOMINAL</div></main>
+
 <script>
-const $=id=>document.getElementById(id);function tick(){let d=new Date();$('clock').textContent=d.toLocaleTimeString('it-IT');$('date').textContent=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).toUpperCase()}tick();setInterval(tick,1000);
-let tasks=JSON.parse(localStorage.getItem('jv_tasks')||'[]');function render(){ $('tasks').innerHTML='';tasks.forEach((t,i)=>{let l=document.createElement('label');l.className='task'+(t.done?' done':'');let c=document.createElement('input');c.type='checkbox';c.checked=t.done;c.onchange=()=>{tasks[i].done=c.checked;saveTasks()};let s=document.createElement('span');s.textContent=t.text;let x=document.createElement('button');x.textContent='×';x.style.marginLeft='auto';x.onclick=()=>{tasks.splice(i,1);saveTasks()};l.append(c,s,x);$('tasks').append(l)})}function saveTasks(){localStorage.setItem('jv_tasks',JSON.stringify(tasks));render()}$('addTask').onclick=()=>{let v=$('taskInput').value.trim();if(v){tasks.push({text:v,done:false});$('taskInput').value='';saveTasks()}};$('taskInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('addTask').click()});render();$('notes').value=localStorage.getItem('jv_notes')||'';$('notes').addEventListener('input',()=>{localStorage.setItem('jv_notes',$('notes').value);$('saveState').textContent='Appunti salvati automaticamente.'});
-function speak(t){if('speechSynthesis'in window){let u=new SpeechSynthesisUtterance(t);u.lang='it-IT';speechSynthesis.cancel();speechSynthesis.speak(u)}}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;if(SR){rec=new SR();rec.lang='it-IT';rec.interimResults=false;rec.onresult=e=>handle(e.results[0][0].transcript.toLowerCase());rec.onerror=()=>{$('voiceResult').textContent='Microfono non disponibile o permesso negato.'};rec.onend=()=>{$('listen').textContent='🎙 ATTIVA ASCOLTO'}}else{$('listen').disabled=true;$('voiceResult').textContent='Riconoscimento vocale non supportato da questo browser.'}
-function handle(q){$('voiceResult').textContent='Comando ricevuto: “'+q+'”';if(q.includes('ora')){let m='Sono le '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});$('voiceResult').textContent=m;speak(m)}else if(q.includes('apri youtube')){speak('Apro YouTube, signore.');window.open('https://youtube.com','_blank')}else if(q.includes('apri google')){speak('Apro Google, signore.');window.open('https://google.com','_blank')}else if(q.includes('apri gmail')){speak('Apro Gmail, signore.');window.open('https://mail.google.com','_blank')}else if(q.startsWith('cerca ')){let term=q.replace('cerca ','');speak('Avvio la ricerca, signore.');window.open('https://www.google.com/search?q='+encodeURIComponent(term),'_blank')}else if(q.includes('ciao')){speak('Buongiorno, signore. Come posso assisterla?')}else{speak('Comando non riconosciuto, signore. Provi con apri Google, apri YouTube o cerca seguito da una parola.')}}$('listen').onclick=()=>{if(rec){$('listen').textContent='● IN ASCOLTO...';$('voiceResult').textContent='La sto ascoltando, signore.';rec.start()}};
-</script></body></html>
+const WORKER_URL = "https://jarvis-ai.giorgio-deluca112.workers.dev/";
+
+const $ = id => document.getElementById(id);
+
+function tick() {
+  let d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('it-IT');
+  $('date').textContent = d.toLocaleDateString('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).toUpperCase();
+}
+tick();
+setInterval(tick, 1000);
+
+let tasks = JSON.parse(localStorage.getItem('jv_tasks') || '[]');
+
+function render() {
+  $('tasks').innerHTML = '';
+  tasks.forEach((t, i) => {
+    let l = document.createElement('label');
+    l.className = 'task' + (t.done ? ' done' : '');
+
+    let c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = t.done;
+    c.onchange = () => {
+      tasks[i].done = c.checked;
+      saveTasks();
+    };
+
+    let s = document.createElement('span');
+    s.textContent = t.text;
+
+    let x = document.createElement('button');
+    x.textContent = '×';
+    x.style.marginLeft = 'auto';
+    x.onclick = () => {
+      tasks.splice(i, 1);
+      saveTasks();
+    };
+
+    l.append(c, s, x);
+    $('tasks').append(l);
+  });
+}
+
+function saveTasks() {
+  localStorage.setItem('jv_tasks', JSON.stringify(tasks));
+  render();
+}
+
+$('addTask').onclick = () => {
+  let v = $('taskInput').value.trim();
+  if (v) {
+    tasks.push({ text: v, done: false });
+    $('taskInput').value = '';
+    saveTasks();
+  }
+};
+
+$('taskInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('addTask').click();
+});
+
+render();
+
+$('notes').value = localStorage.getItem('jv_notes') || '';
+
+$('notes').addEventListener('input', () => {
+  localStorage.setItem('jv_notes', $('notes').value);
+  $('saveState').textContent = 'Appunti salvati automaticamente.';
+});
+
+function speak(t) {
+  if ('speechSynthesis' in window) {
+    let u = new SpeechSynthesisUtterance(t);
+    u.lang = 'it-IT';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+}
+
+async function askGemini(question) {
+  const response = await fetch(WORKER_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      message: question
+    })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Errore di connessione a Gemini.');
+  }
+
+  if (!data.reply) {
+    throw new Error('Gemini non ha restituito una risposta.');
+  }
+
+  return data.reply;
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec;
+
+if (SR) {
+  rec = new SR();
+  rec.lang = 'it-IT';
+  rec.interimResults = false;
+
+  rec.onresult = e => {
+    handle(e.results[0][0].transcript.toLowerCase());
+  };
+
+  rec.onerror = () => {
+    $('voiceResult').textContent =
+      'Microfono non disponibile o permesso negato.';
+    $('listen').textContent = '🎙 ATTIVA ASCOLTO';
+  };
+
+  rec.onend = () => {
+    $('listen').textContent = '🎙 ATTIVA ASCOLTO';
+  };
+} else {
+  $('listen').disabled = true;
+  $('voiceResult').textContent =
+    'Riconoscimento vocale non supportato da questo browser.';
+}
+
+async function handle(q) {
+  $('voiceResult').textContent = 'Sto elaborando, signore...';
+
+  if (q.includes('ora')) {
+    let m = 'Sono le ' +
+      new Date().toLocaleTimeString('it-IT', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    $('voiceResult').textContent = m;
+    speak(m);
+    return;
+  }
+
+  if (q.includes('apri youtube')) {
+    speak('Apro YouTube, signore.');
+    window.open('https://youtube.com', '_blank');
+    $('voiceResult').textContent = 'Apro YouTube.';
+    return;
+  }
+
+  if (q.includes('apri google')) {
+    speak('Apro Google, signore.');
+    window.open('https://google.com', '_blank');
+    $('voiceResult').textContent = 'Apro Google.';
+    return;
+  }
+
+  if (q.includes('apri gmail')) {
+    speak('Apro Gmail, signore.');
+    window.open('https://mail.google.com', '_blank');
+    $('voiceResult').textContent = 'Apro Gmail.';
+    return;
+  }
+
+  if (q.startsWith('cerca ')) {
+    let term = q.replace('cerca ', '');
+    speak('Avvio la ricerca, signore.');
+    window.open(
+      'https://www.google.com/search?q=' +
+      encodeURIComponent(term),
+      '_blank'
+    );
+    $('voiceResult').textContent = 'Ricerca avviata.';
+    return;
+  }
+
+  try {
+    const reply = await askGemini(q);
+    $('voiceResult').textContent = reply;
+    speak(reply);
+  } catch (error) {
+    $('voiceResult').textContent =
+      'Mi dispiace, signore. ' + error.message;
+    speak('Mi dispiace, signore. Non riesco a collegarmi al mio sistema di intelligenza artificiale.');
+  }
+}
+
+$('listen').onclick = () => {
+  if (rec) {
+    $('listen').textContent = '● IN ASCOLTO...';
+    $('voiceResult').textContent = 'La sto ascoltando, signore.';
+    rec.start();
+  }
+};
+</script>
+</body></html>
