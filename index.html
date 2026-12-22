@@ -94,12 +94,34 @@ $('notes').addEventListener('input', () => {
   $('saveState').textContent = 'Appunti salvati automaticamente.';
 });
 
-function speak(t) {
-  if ('speechSynthesis' in window) {
-    let u = new SpeechSynthesisUtterance(t);
-    u.lang = 'it-IT';
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+async function speak(t) {
+  try {
+    const response = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'tts',
+        text: t
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Errore ElevenLabs');
+    }
+
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+    const audio = new Audio(audioUrl);
+
+    audio.onended = () => URL.revokeObjectURL(audioUrl);
+    await audio.play();
+
+  } catch (error) {
+    console.error(error);
+    $('voiceResult').textContent =
+      'Sistema vocale non disponibile.';
   }
 }
 
